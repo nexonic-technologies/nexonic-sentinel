@@ -1,5 +1,10 @@
 # Nexonic Sentinel
 
+<p align="center">
+  <a href="https://github.com/nexonic-technologies"><img src="https://img.shields.io/github/followers/nexonic-technologies?label=Follow%20Nexonic&style=social" alt="Follow Nexonic Technologies on GitHub"></a>
+  <a href="https://github.com/nexonic-technologies/nexonic-sentinel"><img src="https://img.shields.io/github/stars/nexonic-technologies/nexonic-sentinel?style=social" alt="Star Nexonic Sentinel on GitHub"></a>
+</p>
+
 **Website: <https://nexonictechnologies.com/project/nexonic-sentinel/>**
 
 **A free GitHub App that looks after your repositories.** It triages issues, reviews pull requests for bugs, scans your code each week, answers questions from your docs and merges safe dependency updates. It runs on GitHub Actions, so there's no server to keep online, and it uses free AI models.
@@ -160,3 +165,7 @@ Planned work that contributors can pick up. Each item becomes an issue with deta
 ## Licence
 
 MIT
+
+---
+
+<p align="center"><sub>Made by <a href="https://nexonictechnologies.com">Nexonic Technologies</a> · <a href="https://github.com/nexonic-technologies"><b>Follow us on GitHub</b></a> for new releases · <a href="https://github.com/nexonic-technologies/nexonic-sentinel">⭐ Star Nexonic Sentinel</a> if it helps you</sub></p>
