@@ -4,7 +4,8 @@
 owner = "Shahrukhalid"        # the account the bot works for; its own posts are skipped
 mention_owner = false         # true = @mention the owner in comments (sends a notification email each time)
 enabled = true                # false = the bot does nothing (emergency stop)
-home_repo = "nexonic-sentinel"
+home_repo = "nexonic-technologies/nexonic-sentinel"  # owner/name; a bare name means a repository of `owner`
+home_accounts = ["nexonic-technologies"]  # the owner's organizations: treated like the owner's own account
 skip_repos = ["Shahrukhalid"] # repositories the bot ignores (profile README)
 lookback_hours = 72           # only new issues, PRs and discussions from this window
 activity_page = true          # Monday: publish docs/activity.html (public status of every public repository)

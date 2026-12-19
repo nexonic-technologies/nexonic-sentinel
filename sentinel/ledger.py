@@ -23,6 +23,19 @@ def key(*parts: str) -> str:
     return hashlib.sha256("/".join(parts).lower().encode()).hexdigest()[:12]
 
 
+def home_repo(cfg: dict) -> str:
+    """The bot's own repository as "owner/name". A bare name is taken to be under the owner's account; a full path
+    is used as it is (the repository moved to the nexonic-technologies organization on 20 Nov 2026)."""
+    repo = str(cfg.get("home_repo", "nexonic-sentinel"))
+    return repo if "/" in repo else f"{cfg['owner']}/{repo}"
+
+
+def home_accounts(cfg: dict) -> set[str]:
+    """Logins (lower case) of the accounts that belong to the owner: their own and any listed in home_accounts,
+    such as an organization they moved their projects to. These get the owner's full treatment."""
+    return {str(cfg["owner"]).lower(), *(str(a).lower() for a in cfg.get("home_accounts", []))}
+
+
 class Ledger:
     def __init__(self, gh: GitHub | None, home: str, dry_run: bool = False) -> None:
         self.gh, self.home, self.dry = gh, home, dry_run

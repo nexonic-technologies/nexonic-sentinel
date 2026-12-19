@@ -19,7 +19,7 @@ from typing import Callable
 from .autopilot import Autopilot
 from .bot import Report, Sentinel
 from .github import GitHub
-from .ledger import Ledger
+from .ledger import Ledger, home_accounts, home_repo
 from .llm import OpenRouter
 
 log = logging.getLogger("sentinel")
@@ -32,7 +32,9 @@ def installations(cfg: dict) -> list[tuple[str, Callable[[], str]]]:
         from .auth import App
         app = App(client_id, key)
         found = [(i["account"]["login"], i["id"]) for i in app.installations()]
-        found.sort(key=lambda t: t[0].lower() != cfg["owner"].lower())
+        mine, base = home_accounts(cfg), home_repo(cfg).split("/")[0].lower()
+        # The account that holds the home repository first, then the owner's other accounts, then everyone else.
+        found.sort(key=lambda t: (t[0].lower() != base, t[0].lower() not in mine))
         limit = int(cfg.get("max_installations", 50))
         return [(login, (lambda iid=iid: app.token(iid))) for login, iid in found[:limit]]
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -54,11 +56,13 @@ def main(argv: list[str] | None = None) -> int:
     if not accounts:
         print("No credentials: set SENTINEL_CLIENT_ID and SENTINEL_PRIVATE_KEY, or GITHUB_TOKEN.", file=sys.stderr)
         return 2
-    owner = cfg["owner"]
-    home_getter = next((t for login, t in accounts if login.lower() == owner.lower()), None)
-    home_token = home_getter() if home_getter else None
-    ledger = Ledger(GitHub(home_token) if home_token else None, f"{owner}/{cfg.get('home_repo', 'nexonic-sentinel')}",
-                    dry_run=dry)
+    mine, home_path = home_accounts(cfg), home_repo(cfg)
+    base = home_path.split("/")[0].lower()
+    # The ledger lives in the home repository, so it uses the token of the account that holds that repository.
+    base_getter = next((t for login, t in accounts if login.lower() == base), None) \
+        or next((t for login, t in accounts if login.lower() in mine), None)
+    home_token = base_getter() if base_getter else None
+    ledger = Ledger(GitHub(home_token) if home_token else None, home_path, dry_run=dry)
 
     # One AI budget for the whole run, capped by what is left of today's allowance. OpenRouter allows 50 free-model
     # requests a day on a key without credits and 1000 once the account has bought at least $10 of credits.
@@ -80,10 +84,15 @@ def main(argv: list[str] | None = None) -> int:
 
     home_report, others = Report(), Report(private=True)
     other_count = 0
+    primary_done = False
     for login, get_token in accounts:
-        home = login.lower() == owner.lower()
+        home = login.lower() in mine
+        # Jobs that run once per pass (waiting list, growth, digest...) run on the first of the owner's accounts;
+        # the account that holds the home repository is sorted first.
+        primary = home and not primary_done
+        primary_done = primary_done or primary
         try:
-            token = home_token if home else get_token()
+            token = home_token if primary and base_getter is get_token else get_token()
         except Exception as exc:  # noqa: BLE001
             (home_report if home else others).errors.append(f"token: {exc.__class__.__name__}")
             other_count += 0 if home else 1
@@ -93,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                        ai_cap=None if home else int(cfg.get("public_llm_calls_per_install", 3)))
         try:
             report = bot.run()
-            if home:
+            if primary:
                 bot.waiting_issue()
                 bot.growth()
                 bot.iptv_review()
