@@ -15,6 +15,7 @@ import httpx
 
 from . import contrib, health, review
 from .github import GitHubError
+from .ledger import home_repo
 from .ledger import key as lkey
 from .llm import LLMError, LLMQuotaExceeded, excluded, json_from, safe_text
 
@@ -289,7 +290,7 @@ class Autopilot:
     # ------------------------------------------------------------------ 2. SEO
     def seo(self, repos: list[dict]) -> None:
         """Weekly report for all repositories; descriptions and topics are applied when the app may edit them."""
-        home = f"{self.bot.owner}/{self.bot.cfg.get('home_repo', 'nexonic-sentinel')}"
+        home = home_repo(self.bot.cfg)
         if not self.weekly("seo", "all"):
             return
         p = self.part("seo")

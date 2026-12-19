@@ -20,8 +20,9 @@ class GitHubError(RuntimeError):
 
 class GitHub:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None, api: str = API) -> None:
+        # follow_redirects: GitHub answers 301 for a repository that was renamed or moved to another account.
         self.http = httpx.Client(
-            base_url=api, transport=transport, timeout=30,
+            base_url=api, transport=transport, timeout=30, follow_redirects=True,
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                      "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "nexonic-sentinel"})
 
@@ -74,7 +75,9 @@ class GitHub:
         page = 1
         while len(out) < limit:
             data = self.get(path, per_page=100, page=page, **params)
-            items = data.get(key, []) if key else data
+            items = data.get(key, []) if key and isinstance(data, dict) else data
+            if not isinstance(items, list):
+                raise GitHubError(f"GET {path}: expected a list, got {type(items).__name__}")
             out.extend(items)
             if len(items) < 100:
                 break

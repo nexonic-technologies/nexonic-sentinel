@@ -11,7 +11,7 @@ from typing import Any, Callable
 from . import contrib, growth, insights, iptv, knowledge, outside, proposals, review
 from . import settings as repo_settings
 from .github import GitHub, GitHubError
-from .ledger import Ledger
+from .ledger import Ledger, home_repo
 from .ledger import key as lkey
 from .llm import LLMError, LLMQuotaExceeded, OpenRouter, json_from
 
@@ -490,7 +490,7 @@ class Sentinel:
             return
         self.proposal_follow_ups()
         outside_rows = self.outside_prs()
-        home = f"{self.owner}/{self.cfg.get('home_repo', 'nexonic-sentinel')}"
+        home = home_repo(self.cfg)
         items = [i for i in self.ledger.get("waiting", []) if isinstance(i, dict) and i.get("repo") and i.get("n")]
         known = {(i["repo"], i["n"], i.get("kind")) for i in items}
         items += [i for i in self.waiting if (i["repo"], i["n"], i.get("kind")) not in known]
@@ -896,7 +896,7 @@ class Sentinel:
         week = self.now.strftime("%G-W%V")
         if self.ledger.get("growth_week") == week:
             return
-        home = f"{self.owner}/{self.cfg.get('home_repo', 'nexonic-sentinel')}"
+        home = home_repo(self.cfg)
         title = f"Growth inbox {week}"
         issues = self.gh.paged(f"/repos/{home}/issues", state="all", labels="growth", limit=30)
         state = dict(self.ledger.get("backlinks", {}))
@@ -1026,7 +1026,7 @@ class Sentinel:
     # ------------------------------------------------------------------ weekly digest
     def digest(self) -> None:
         """Monday summary issue in the bot's own repository, so nothing waiting on the owner gets lost."""
-        home = f"{self.owner}/{self.cfg.get('home_repo', 'nexonic-sentinel')}"
+        home = home_repo(self.cfg)
         week = self.now.strftime("%G-W%V")
         title = f"Weekly digest {week}"
         existing = self.gh.paged(f"/repos/{home}/issues", state="all", labels="digest", limit=20)
