@@ -1,8 +1,12 @@
 """The bot's repository moved from Shahrukhalid to the nexonic-technologies organization on 20 Nov 2026. Every run
 then failed: the ledger asked the old address, GitHub answered 301 and the redirect body was read as the issue list."""
+from datetime import datetime, timezone
+
 import httpx
+import pytest
 
 from sentinel import __main__ as entry
+from sentinel import iptv, outside
 from sentinel.github import GitHub, GitHubError
 from sentinel.ledger import MARK, Ledger, home_accounts, home_repo
 
@@ -90,3 +94,32 @@ def test_the_owners_organization_is_home_and_once_a_run_jobs_run_once(monkeypatc
     assert org.cfg["owner"] == "Shahrukhalid" and me.cfg["owner"] == "Shahrukhalid"  # the owner's own posts are skipped
     assert "waiting_issue" in org.calls and "autopilot" in org.calls
     assert "waiting_issue" not in me.calls and "autopilot" not in me.calls
+
+
+def test_own_organization_is_not_another_project():
+    asked = []
+
+    class Gh:
+        def get(self, path, **params):
+            asked.append(params["q"])
+            return {"items": []}
+
+    outside.find(Gh(), "Shahrukhalid", accounts=home_accounts(CFG))
+    outside.find(Gh(), "me", accounts=home_accounts({"owner": "me"}))
+    assert "-user:Shahrukhalid" in asked[0] and "-user:nexonic-technologies" in asked[0]
+    assert asked[1].count("-user:") == 1
+
+
+def test_channel_review_works_in_the_owners_organization():
+    cfg = {"repo": "nexonic-technologies/nexonic-iptv", "owner_login": "Shahrukhalid"}
+    now = datetime(2026, 12, 28, tzinfo=timezone.utc)
+    review = iptv.ChannelReview(None, cfg, "Shahrukhalid", now, None, None, accounts=home_accounts(CFG))
+    assert review.in_org
+    with pytest.raises(ValueError):
+        iptv.ChannelReview(None, cfg, "Shahrukhalid", now, None, None)
+    # In an organization GitHub calls the owner a MEMBER; other members and bots are still ignored.
+    me = {"user": {"login": "Shahrukhalid", "type": "User"}, "author_association": "MEMBER"}
+    assert iptv.is_owner_comment(me, "Shahrukhalid", in_org=True)
+    assert not iptv.is_owner_comment(me, "Shahrukhalid")
+    assert not iptv.is_owner_comment({**me, "user": {"login": "teammate", "type": "User"}}, "Shahrukhalid", in_org=True)
+    assert not iptv.is_owner_comment({**me, "user": {"login": "Shahrukhalid", "type": "Bot"}}, "Shahrukhalid", in_org=True)
