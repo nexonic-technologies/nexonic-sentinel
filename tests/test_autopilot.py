@@ -124,6 +124,15 @@ def test_seo_report_applies_or_suggests():
     assert "suggested description" in body and "`data-tools`" in body
 
 
+def test_seo_score_reads_html_readmes():
+    readme = ('<p align="center"><img src="icon.png" alt="Scruvix"></p>\n<h1 align="center">Scruvix</h1>\n'
+              + "Removes hidden data from files. " * 60 + "\n## Download\n")
+    repo = {"description": "x" * 200, "topics": list("abcde"), "homepage": "https://e.org", "has_discussions": True}
+    assert seo_score(repo, readme, {"LICENSE", "CONTRIBUTING.md"}) == (100, [])
+    _, missing = seo_score(repo, "plain text", {"LICENSE", "CONTRIBUTING.md"})
+    assert any("title" in m for m in missing) and any("screenshots" in m for m in missing)
+
+
 def test_contributor_issue_from_roadmap_once():
     gh = FakeGH()
     _, ap = make(gh, fake_llm({"title": "Add CSV export of results", "level": "good first issue",

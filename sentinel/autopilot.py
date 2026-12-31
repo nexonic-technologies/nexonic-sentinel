@@ -68,18 +68,24 @@ def clean_topics(values: Any) -> list[str]:
     return out[:12]
 
 
+def has_title(readme: str) -> bool:
+    """A heading or a named banner at the top. Many READMEs open with HTML: a centred logo first, then the title."""
+    top = "\n".join(readme.splitlines()[:40])
+    return bool(re.search(r"^#{1,3}\s+\S|<h1[\s>]|<img[^>]+\balt=\"[^\"]{3,}\"", top, re.I | re.M))
+
+
 def seo_score(repo: dict, readme: str | None, files: set[str]) -> tuple[int, list[str]]:
     """0-100 plus the list of what is missing. Purely structural, no AI."""
     checks = [
-        (bool(repo.get("description")) and 50 <= len(repo["description"]) <= 160,
-         "description of 50-160 characters"),
+        (bool(repo.get("description")) and 50 <= len(repo["description"]) <= 250,
+         "description of 50-250 characters"),
         (len(repo.get("topics") or []) >= 5, "at least 5 topics"),
         (bool(repo.get("homepage")), "website link"),
-        (bool(readme) and readme.lstrip().startswith("#"), "README starting with a title"),
+        (has_title(readme or ""), "README starting with a title"),
         (bool(readme) and len(readme) >= 1500, "README of at least 1,500 characters"),
-        (bool(readme) and re.search(r"^#+\s*(install|getting started|quick ?start|usage)", readme or "", re.I | re.M)
-         is not None, "install or quick-start section"),
-        (bool(readme) and "![" in (readme or ""), "badges or screenshots in the README"),
+        (bool(readme) and re.search(r"^#+\s*(install|getting started|quick ?start|usage|download|build)",
+                                    readme or "", re.I | re.M) is not None, "install or quick-start section"),
+        (bool(re.search(r"!\[|<img\s", readme or "", re.I)), "badges or screenshots in the README"),
         (any(f.upper().startswith("LICENSE") for f in files), "LICENSE file"),
         (any(f.upper().startswith("CONTRIBUTING") or f.upper() == ".GITHUB/CONTRIBUTING.MD" for f in files),
          "CONTRIBUTING guide"),
