@@ -11,7 +11,7 @@ from typing import Any, Callable
 from . import contrib, growth, insights, iptv, knowledge, outside, proposals, review
 from . import settings as repo_settings
 from .github import GitHub, GitHubError
-from .ledger import Ledger, home_repo
+from .ledger import Ledger, home_accounts, home_repo
 from .ledger import key as lkey
 from .llm import LLMError, LLMQuotaExceeded, OpenRouter, json_from
 
@@ -479,7 +479,7 @@ class Sentinel:
         if not self.cfg.get("outside_prs", {}).get("enabled", True):
             return []
         try:
-            found = outside.find(self.gh, self.owner)
+            found = outside.find(self.gh, self.owner, accounts=home_accounts(self.cfg))
         except GitHubError as exc:
             log.info("outside PRs: %s", exc)
             return []
@@ -1010,7 +1010,7 @@ class Sentinel:
             return
         try:
             iptv.ChannelReview(self.gh, self.cfg["iptv_review"], self.owner, self.now, self.ledger, self.report,
-                               self.dry).run()
+                               self.dry, home_accounts(self.cfg)).run()
         except (ValueError, RuntimeError, GitHubError) as exc:
             self.report.errors.append(f"iptv review: {exc}")
 
