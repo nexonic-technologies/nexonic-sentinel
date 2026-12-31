@@ -61,8 +61,8 @@ Without the file, the defaults are the values shown. To stop the bot on a single
 ## Privacy and data
 
 - **What it reads:** issues, pull requests, discussions, docs and, when `ai = true`, the code it reviews. Only on repositories you installed it on.
-- **What leaves GitHub:** only when `ai = true`, the text being reviewed or answered is sent to free models on [OpenRouter](https://openrouter.ai/privacy). Free models may log prompts, so don't enable `ai` on repositories with code you can't share.
-- **What is stored:** nothing outside GitHub. Scheduled jobs keep a small ledger issue in this repository with **hashed** repository names, so installations are never revealed. This repository's public Actions logs show details only for its owner's repositories; other installations appear as counts.
+- **What leaves GitHub:** only when `ai = true`, the text being reviewed or answered is sent to free models on [OpenRouter](https://openrouter.ai/privacy). Free models may log prompts, so don't enable `ai` on repositories with code you can't share. Private repositories have `ai` off, the owner's own too, until their settings file says `ai = true`.
+- **What is stored:** nothing outside GitHub. Scheduled jobs keep a small ledger issue in this repository with **hashed** repository names, so installations are never revealed. This repository's public Actions logs, lists and digest show details only for its owner's public repositories; private repositories are never named and other installations appear as counts.
 - **Limits:** AI use is capped per run and per day, so one installation can't use up the shared free quota.
 
 See also [SECURITY.md](SECURITY.md).
