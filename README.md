@@ -14,6 +14,8 @@
 
 <p align="center"><img src="docs/demo.gif" alt="Nexonic Sentinel overview: free GitHub maintainer bot" width="820"></p>
 
+## Install
+
 **[Install Nexonic Sentinel](https://github.com/apps/nexonic-sentinel/installations/new)** on the repositories you choose. It starts in a safe mode: nothing is sent to an AI model and nothing is merged until you switch it on (see [Settings for your repository](#settings-for-your-repository)).
 
 ## What it does
