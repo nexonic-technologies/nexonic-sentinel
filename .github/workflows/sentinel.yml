@@ -1,7 +1,7 @@
 # Runs Nexonic Sentinel every 30 minutes (and on new activity in this repository) for every account that
 # installed the GitHub App.
 # Needs: repository variable SENTINEL_CLIENT_ID, secret SENTINEL_PRIVATE_KEY, optional secret OPENROUTER_API_KEY.
-name: Sentinel
+name: Nexonic Sentinel
 
 on:
   schedule:
@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements.lock
-      - name: Sentinel pass
+      - name: Nexonic Sentinel pass
         env:
           # The bot signs in as the GitHub App and serves every account that installed it.
           SENTINEL_CLIENT_ID: ${{ vars.SENTINEL_CLIENT_ID }}
