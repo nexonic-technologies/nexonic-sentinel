@@ -28,7 +28,7 @@ import unicodedata
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 import yaml
@@ -618,11 +618,12 @@ def is_bot(user: dict | None) -> bool:
     return user.get("type") == "Bot" or str(user.get("login", "")).endswith("[bot]")
 
 
-def is_owner_comment(comment: dict, owner_login: str) -> bool:
-    """Only the owner's own account counts: exact login, a user account (never a bot) and the OWNER association."""
+def is_owner_comment(comment: dict, owner_login: str, in_org: bool = False) -> bool:
+    """Only the owner's own account counts: exact login, a user account (never a bot) and the OWNER association.
+    In a repository of the owner's organization GitHub calls the owner a MEMBER."""
     user = comment.get("user") or {}
     return bool(owner_login) and user.get("login") == owner_login and user.get("type") == "User" \
-        and comment.get("author_association") == "OWNER"
+        and comment.get("author_association") in (("OWNER", "MEMBER") if in_org else ("OWNER",))
 
 
 def bot_marked(comments: list[dict], mark: str) -> bool:
@@ -693,10 +694,12 @@ def render_review(rows: list[dict], limit: int) -> str:
 # ====================================================================== the workflow
 class ChannelReview:
     def __init__(self, gh: Any, cfg: dict[str, Any], owner: str, now: datetime, ledger: Any, report: Any,
-                 dry_run: bool = False) -> None:
+                 dry_run: bool = False, accounts: Iterable[str] = ()) -> None:
         self.cfg, self.now, self.ledger, self.report, self.dry = cfg, now, ledger, report, dry_run
         repo = str(cfg.get("repo", ""))
-        if repo.split("/")[0].lower() != owner.lower():
+        account = repo.split("/")[0].lower()
+        self.in_org = account != owner.lower()
+        if account not in {owner.lower(), *(a.lower() for a in accounts)}:
             raise ValueError(f"{repo!r} does not belong to {owner}")
         self.api = Scoped(gh, repo)
         self.repo = repo
@@ -783,7 +786,7 @@ class ChannelReview:
             n = issue["number"]
             comments = self.api.paged(f"/repos/{self.repo}/issues/{n}/comments", limit=300)
             for c in sorted(comments, key=lambda c: c["id"]):
-                if not is_owner_comment(c, self.owner_login) or c["id"] in self.done_cmds:
+                if not is_owner_comment(c, self.owner_login, self.in_org) or c["id"] in self.done_cmds:
                     continue
                 mark = f"<!-- nexonic-sentinel:iptv-cmd:{c['id']} -->"
                 cmds = [] if bot_marked(comments, mark) else parse_commands(c.get("body") or "")

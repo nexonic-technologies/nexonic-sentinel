@@ -8,7 +8,7 @@ are only shown as status, so nothing nags while there is nothing to do.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Iterable
 
 # Label words used by package catalogues. Matching is on lowercase words, so "Needs-Author-Feedback",
 # "Manifest-Validation-Error" and "needs author feedback" all count.
@@ -70,9 +70,10 @@ def classify(pr: dict[str, Any], labels: list[str], reviews: list[dict], checks:
     return "them", "open; waiting for the project's reviewers (nothing for you to do)."
 
 
-def find(gh, owner: str, limit: int = 30) -> list[dict]:
-    """The owner's open pull requests in repositories of other accounts."""
-    data = gh.get("/search/issues", q=f"is:pr is:open author:{owner} -user:{owner} archived:false",
+def find(gh, owner: str, limit: int = 30, accounts: Iterable[str] = ()) -> list[dict]:
+    """The owner's open pull requests in repositories of other accounts (`accounts`: the owner's organizations)."""
+    own = " ".join(f"-user:{a}" for a in dict.fromkeys([owner, *sorted(a for a in accounts if a.lower() != owner.lower())]))
+    data = gh.get("/search/issues", q=f"is:pr is:open author:{owner} {own} archived:false",
                   sort="updated", order="desc", per_page=limit)
     return [i for i in (data or {}).get("items", []) if "pull_request" in i]
 
