@@ -119,8 +119,17 @@ class Report:
     flagged: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     private: bool = False  # other people's installations: never print their repository names in public logs
+    hidden: set[str] = field(default_factory=set)  # the owner's private repositories: the same
+
+    def scrub(self, text: str) -> str:
+        """The run log and the lists in the bot's repository are public, so a line about a private repository only
+        says that there was one."""
+        if any(name.lower() in text.lower() for name in self.hidden):
+            return "A private repository (details are not shown in this public log)"
+        return text
 
     def act(self, text: str) -> None:
+        text = self.scrub(text)
         if not self.private:
             log.info(text)
         self.actions.append(text)
@@ -160,7 +169,10 @@ class Sentinel:
     def settings(self, repo: dict) -> dict[str, Any]:
         name = repo["full_name"]
         if name not in self._settings:
-            self._settings[name] = repo_settings.parse(self.gh.raw_file(name, repo_settings.FILE), self.base)
+            # Free models may keep what they are sent, so code and text of a private repository only go to them when
+            # that repository's own settings file says ai = true.
+            base = {**self.base, "ai": False} if repo.get("private") else self.base
+            self._settings[name] = repo_settings.parse(self.gh.raw_file(name, repo_settings.FILE), base)
         return self._settings[name]
 
     def _ai_ok(self, s: dict[str, Any]) -> bool:
@@ -185,6 +197,7 @@ class Sentinel:
 
     def _error(self, repo: dict, where: str, exc: Exception) -> None:
         detail = f"{repo['full_name']} {where}: {exc}" if self.home else f"{where}: {exc.__class__.__name__}"
+        detail = self.report.scrub(detail)
         if self.home:
             log.warning(detail)
         self.report.errors.append(detail)
@@ -201,6 +214,8 @@ class Sentinel:
         for repo in self.gh.repos():
             if repo["name"] in skip:
                 continue
+            if repo.get("private"):
+                self.report.hidden.add(repo["full_name"])
             try:
                 s = self.settings(repo)
             except GitHubError as exc:
@@ -228,9 +243,11 @@ class Sentinel:
                 note = "Some AI answers skipped this run (the free models did not reply); retried next run"
                 if note not in self.report.flagged:
                     self.report.flagged.append(note)
-                log.info("%s %s: %s", repo["full_name"] if self.home else "repo", step.__name__, exc)
+                log.info("%s %s: %s", repo["full_name"] if self.home and not repo.get("private") else "repo",
+                         step.__name__, exc)
             except GitHubError as exc:
                 self._error(repo, step.__name__, exc)
+        self.report.flagged = list(dict.fromkeys(self.report.scrub(f) for f in self.report.flagged))
         return self.report
 
     # ------------------------------------------------------------------ issues
@@ -452,7 +469,8 @@ class Sentinel:
         item = {"repo": repo["full_name"], "n": n, "url": url, "what": what, "at": self.now.strftime("%Y-%m-%dT%H:%M:%SZ")}
         if kind == "discussion":
             item["kind"] = "discussion"
-        self.waiting.append(item)
+        if not repo.get("private"):  # the "Waiting on you" issue is public
+            self.waiting.append(item)
         self.report.flagged.append(f"{repo['full_name']}{' discussion ' if kind == 'discussion' else ''}#{n}: {what}")
 
     def outside_prs(self) -> list[dict[str, Any]]:
@@ -1036,7 +1054,7 @@ class Sentinel:
         info_rows: list[dict] = []
         skip = set(self.cfg.get("skip_repos", []))
         for repo in self.gh.repos():
-            if repo["name"] in skip:
+            if repo["name"] in skip or repo.get("private"):  # the digest is a public issue
                 continue
             name = repo["full_name"]
             # Repositories with issues turned off answer 410 here, which used to abort the whole digest.
@@ -1045,10 +1063,9 @@ class Sentinel:
             prs = self.gh.paged(f"/repos/{name}/pulls", state="open", limit=100)
             rows.append(f"| [{repo['name']}](https://github.com/{name}) | {repo.get('stargazers_count', 0)} | "
                         f"{len(issues)} | {len(prs)} |")
-            if not repo.get("private"):
-                info = insights.repo_insights(self.gh, repo, self.now, self.owner, prs)
-                info.update(issues=len(issues), prs=len(prs))
-                info_rows.append(info)
+            info = insights.repo_insights(self.gh, repo, self.now, self.owner, prs)
+            info.update(issues=len(issues), prs=len(prs))
+            info_rows.append(info)
         body = ("Open work across your repositories.\n\n| Repository | Stars | Open issues | Open PRs |\n|---|---|---|---|\n"
                 + "\n".join(rows) + "\n\n" + insights.digest_sections(info_rows)
                 + "\n\n**Waiting on you this run**\n"

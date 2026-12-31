@@ -48,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--digest", action="store_true", help="also post the weekly digest (default: on Mondays)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # One line per request would write the names and file paths of private repositories into the public run log.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     cfg = tomllib.loads(Path(args.config).read_text())
     dry = args.dry_run or os.environ.get("SENTINEL_DRY_RUN") == "1"
@@ -58,6 +60,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     mine, home_path = home_accounts(cfg), home_repo(cfg)
     base = home_path.split("/")[0].lower()
+    if os.environ.get("SENTINEL_CLIENT_ID") and base not in {login.lower() for login, _ in accounts}:
+        # Without it the bot cannot write its lists, forgets what it did and repeats the weekly jobs on every run.
+        print(f"The GitHub App is not installed on {home_path.split('/')[0]}, the account of {home_path}. Install it "
+              "there (GitHub App settings, Install App) and run this again.", file=sys.stderr)
+        return 2
     # The ledger lives in the home repository, so it uses the token of the account that holds that repository.
     base_getter = next((t for login, t in accounts if login.lower() == base), None) \
         or next((t for login, t in accounts if login.lower() in mine), None)
